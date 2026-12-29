@@ -137,6 +137,33 @@
       color: var(--text-secondary);
     }
     .metric-chip strong { color: #fff; }
+    .music-pill {
+      display: inline-flex; align-items: center; gap: 8px;
+      padding: 4px 11px; border-radius: 999px;
+      background: rgba(255, 46, 136, 0.08);
+      border: 1px solid rgba(255, 46, 136, 0.28);
+    }
+    .music-btn {
+      border: none; background: transparent; cursor: pointer;
+      color: var(--pink); display: grid; place-items: center;
+      font-family: 'JetBrains Mono', monospace; font-size: 12px; font-weight: 700;
+      padding: 2px 4px;
+    }
+    .music-btn:hover { color: #fff; }
+    .cyber-slider {
+      -webkit-appearance: none; appearance: none;
+      width: 68px; height: 4px; border-radius: 999px;
+      background: rgba(255, 255, 255, 0.16); outline: none; cursor: pointer;
+    }
+    .cyber-slider::-webkit-slider-thumb {
+      -webkit-appearance: none; appearance: none;
+      width: 11px; height: 11px; border-radius: 50%;
+      background: var(--pink); box-shadow: 0 0 8px var(--pink);
+    }
+    .vol-pct {
+      font-family: 'JetBrains Mono', monospace; font-size: 11px;
+      color: var(--text-secondary); min-width: 30px; text-align: right;
+    }
     .status-pill {
       display: inline-flex; align-items: center; gap: 8px;
       padding: 6px 14px; border-radius: 999px;
@@ -360,6 +387,14 @@
       </div>
     </div>
     <div class="header-right">
+      <div class="music-pill">
+        <button id="musicToggle" class="music-btn" type="button" title="Play / Pause">▶ PLAY</button>
+        <button id="volDown" class="music-btn" type="button" title="Volume Down">−</button>
+        <input id="volSlider" class="cyber-slider" type="range" min="0" max="1" step="0.01" value="0.5" />
+        <button id="volUp" class="music-btn" type="button" title="Volume Up">+</button>
+        <span id="volPct" class="vol-pct">50%</span>
+        <audio id="bgAudio" src="/music.mp3" loop preload="auto"></audio>
+      </div>
       <span class="metric-chip">AVG SOLVE <strong id="avgSolve">0.0s</strong></span>
       <span class="metric-chip">VALID RATE <strong id="validRate">0%</strong></span>
       <div id="connPill" class="status-pill reconnecting">
@@ -646,6 +681,36 @@
       }
 
       connectSSE();
+
+      const bgAudio = document.getElementById('bgAudio');
+      const musicToggle = document.getElementById('musicToggle');
+      const volSlider = document.getElementById('volSlider');
+      const volDown = document.getElementById('volDown');
+      const volUp = document.getElementById('volUp');
+      const volPct = document.getElementById('volPct');
+
+      function setVol(v) {
+        const clamped = Math.max(0, Math.min(1, Number(v)));
+        bgAudio.volume = clamped;
+        volSlider.value = clamped;
+        volPct.textContent = `${Math.round(clamped * 100)}%`;
+        try { localStorage.setItem('velora_vol', String(clamped)); } catch (_) {}
+      }
+      try {
+        const sv = localStorage.getItem('velora_vol');
+        setVol(sv !== null ? Number(sv) : 0.5);
+      } catch (_) { setVol(0.5); }
+
+      function updatePlayBtn() {
+        musicToggle.textContent = bgAudio.paused ? '▶ PLAY' : '❚❚ MUTE';
+      }
+      musicToggle.addEventListener('click', () => {
+        if (bgAudio.paused) { bgAudio.play().then(updatePlayBtn).catch(() => {}); }
+        else { bgAudio.pause(); updatePlayBtn(); }
+      });
+      volSlider.addEventListener('input', () => setVol(volSlider.value));
+      volDown.addEventListener('click', () => setVol(bgAudio.volume - 0.1));
+      volUp.addEventListener('click', () => setVol(bgAudio.volume + 0.1));
     })();
   </script>
 </body>

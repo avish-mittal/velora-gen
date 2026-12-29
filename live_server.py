@@ -8,6 +8,7 @@ from flask import Flask, Response, jsonify, redirect, request, send_file
 
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 LIVE_HTML = os.path.join(os.path.dirname(os.path.abspath(__file__)), "live.html")
+MUSIC_MP3 = os.path.join(os.path.dirname(os.path.abspath(__file__)), "music.mp3")
 STATE_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "live_state.json")
 
 app = Flask("velora_live")
@@ -100,6 +101,13 @@ def index():
 @app.route("/live")
 def live_page():
     return send_file(LIVE_HTML)
+
+
+@app.route("/music.mp3")
+def music_file():
+    if os.path.exists(MUSIC_MP3):
+        return send_file(MUSIC_MP3, mimetype="audio/mpeg")
+    return ("Not found", 404)
 
 
 @app.route("/api/push", methods=["POST"])
