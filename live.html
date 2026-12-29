@@ -458,10 +458,23 @@
       const filterBtns = document.querySelectorAll('.filter-btn');
 
       let logs = [];
+      try { logs = JSON.parse(localStorage.getItem('velora_live_logs') || '[]'); } catch (_) { logs = []; }
       let activeFilter = 'ALL';
       let searchQuery = '';
       let autoScroll = true;
       let lastTotals = { valid: 0, locked: 0, invalid: 0, solved: 0 };
+      try {
+        const savedT = JSON.parse(localStorage.getItem('velora_live_totals') || 'null');
+        if (savedT) updateTotals(savedT);
+      } catch (_) {}
+      renderAll();
+
+      function saveLocal() {
+        try {
+          localStorage.setItem('velora_live_logs', JSON.stringify(logs.slice(-MAX_LOGS)));
+          localStorage.setItem('velora_live_totals', JSON.stringify(lastTotals));
+        } catch (_) {}
+      }
 
       function animateValue(el, nextVal, prevVal) {
         el.textContent = Number(nextVal || 0).toLocaleString();
@@ -556,6 +569,7 @@
       function pushEvent(ev) {
         logs.push(ev);
         if (logs.length > MAX_LOGS) logs = logs.slice(-MAX_LOGS);
+        saveLocal();
         if (matchesFilter(ev)) {
           if (emptyState.parentNode === terminalBody) terminalBody.innerHTML = '';
           terminalBody.appendChild(createLogEl(ev));
@@ -586,6 +600,7 @@
 
       clearBtn.addEventListener('click', () => {
         logs = [];
+        try { localStorage.removeItem('velora_live_logs'); } catch (_) {}
         renderAll();
       });
 
@@ -599,14 +614,28 @@
           try {
             const payload = JSON.parse(e.data);
             if (payload.type === 'init') {
-              logs = payload.logs || [];
-              updateTotals(payload.totals);
+              const incoming = payload.logs || [];
+              if (incoming.length > 0 && logs.length === 0) {
+                logs = incoming;
+              } else if (incoming.length > 0) {
+                const seen = new Set(logs.map(x => `${x.time}|${x.tag}|${x.worker}|${x.message}`));
+                for (const item of incoming) {
+                  const k = `${item.time}|${item.tag}|${item.worker}|${item.message}`;
+                  if (!seen.has(k)) { logs.push(item); seen.add(k); }
+                }
+                if (logs.length > MAX_LOGS) logs = logs.slice(-MAX_LOGS);
+              }
+              if (payload.totals && (payload.totals.valid || payload.totals.locked || payload.totals.invalid || payload.totals.captcha_solved)) {
+                updateTotals(payload.totals);
+              }
+              saveLocal();
               renderAll();
             } else if (payload.type === 'log') {
               pushEvent(payload.event);
-              if (payload.totals) updateTotals(payload.totals);
+              if (payload.totals) { updateTotals(payload.totals); saveLocal(); }
             } else if (payload.type === 'totals') {
               updateTotals(payload.totals);
+              saveLocal();
             }
           } catch (_) {}
         };
